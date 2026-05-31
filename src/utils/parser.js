@@ -181,6 +181,8 @@ export const cleanMasterRows = (rawRows) => {
       const profitBucket = row["Max Profit Potential (If Win)"] || row["Max Profit Potential"] || "";
       const moveSLToBE = row["Move SL to BE after (3:1 or 100 pts)"] || row["Move SL to BE"] || "";
       const went40ptsPB = row["Went To 40+ Then BE"] || row["Went 40+ pts PB"] || "";
+      const went10ptsPB = row["Went To 10+ Then BE"] || row["Went 10+ pts BE"] || "";
+      const smallMoves = row["Tracking Small Moves"] || "";
       
       const calculatedPoints = outcome.toLowerCase().includes("win") ? maxWin : -maxSL;
       
@@ -205,6 +207,8 @@ export const cleanMasterRows = (rawRows) => {
         profitBucket: profitBucket.toString().trim(),
         moveSLToBE: moveSLToBE.toString().trim(),
         went40ptsPB: went40ptsPB.toString().trim(),
+        went10ptsPB: went10ptsPB.toString().trim(),
+        smallMoves: smallMoves.toString().trim(),
         points: calculatedPoints
       };
     });
@@ -336,7 +340,7 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
   if (!cleanedTrades || cleanedTrades.length === 0) return [];
   
   // Grid combinations
-  const sessions = ["Asian", "EU", "US"];
+  const sessions = ["Asian Session", "EU / London Session", "US Main Session"];
   const atrRanges = ["10+", "4-10", "<4"];
   
   const matrix = [];
@@ -345,12 +349,14 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
   const createEmptyAccumulator = (session, atr) => ({
     session,
     atr,
+    totalTrades: 0,
+    netPoints: 0,
     // Outcomes
     win: 0,
     winNoHt: 0,
     lossPastHt: 0,
     lossAgainstHt: 0,
-    na: 0,
+    naOutcome: 0,
     // Direction
     continuation: 0,
     reversal: 0,
@@ -368,7 +374,18 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
     htPast: 0,
     htAgainst: 0,
     htNa: 0,
-    // Small Moves
+    // Move SL to BE after
+    beYes: 0,
+    beNo: 0,
+    beLess100: 0,
+    beNa: 0,
+    // Went To 40+ Then BE
+    went40True: 0,
+    went40False: 0,
+    // Went To 10+ Then BE
+    went10True: 0,
+    went10False: 0,
+    // Tracking Small Moves
     small200pts: 0,
     smallNa: 0,
     // Profit potential
@@ -382,15 +399,7 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
     pp200_300: 0,
     pp300_500: 0,
     pp500_900: 0,
-    pp900plus: 0,
-    // BE logic
-    beYes: 0,
-    beNo: 0,
-    beLess100: 0,
-    beNa: 0,
-    // Overall Stats
-    totalTrades: 0,
-    netPoints: 0
+    pp900plus: 0
   });
   
   // Accumulate counts
@@ -406,14 +415,17 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
   const grandTotal = createEmptyAccumulator("Grand Total", "-");
   
   cleanedTrades.forEach(t => {
-    const s = t.session;
+    let s = t.session;
+    if (s === "Asian") s = "Asian Session";
+    else if (s === "EU") s = "EU / London Session";
+    else if (s === "US") s = "US Main Session";
+    
     let a = t.atrRange;
     
     if (s === "N/A" || !grid[s]) return;
     
     // Normalize ATR ranges to match totals template
     if (a !== "10+" && a !== "4-10" && a !== "<4") {
-      // Clean or fallback
       if (a.includes("10")) a = "10+";
       else if (a.includes("<") || a.includes("less")) a = "<4";
       else a = "4-10";
@@ -444,7 +456,7 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
     } else if (outcome.includes("against")) {
       increment("lossAgainstHt");
     } else {
-      increment("na");
+      increment("naOutcome");
     }
     
     // 2. Direction mapping
@@ -481,45 +493,15 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
     
     // 5. HT Status
     const hts = t.htStatus.toLowerCase();
-    if (hts.includes("past")) {
+    if (hts.includes("past") || hts.includes("past ht")) {
       increment("htPast");
-    } else if (hts.includes("against")) {
+    } else if (hts.includes("against") || hts.includes("against ht")) {
       increment("htAgainst");
     } else {
       increment("htNa");
     }
     
-    // 6. Tracking Small Moves
-    // Usually is empty or Na, let's check
-    increment("smallNa");
-    
-    // 7. Max Profit Potential
-    const pb = t.profitBucket.toLowerCase();
-    if (pb.includes("loss")) {
-      increment("ppLoss");
-    } else if (pb.includes("<40")) {
-      increment("ppLess40");
-    } else if (pb.includes("40-60 (not") || pb.includes("40-60 (not 2:1")) {
-      increment("pp40_60_not21");
-    } else if (pb.includes("60-79")) {
-      increment("pp60_79_not21");
-    } else if (pb.includes("40-60")) {
-      increment("pp40_60");
-    } else if (pb.includes("60-100")) {
-      increment("pp60_100");
-    } else if (pb.includes("100-200")) {
-      increment("pp100_200");
-    } else if (pb.includes("200-300")) {
-      increment("pp200_300");
-    } else if (pb.includes("300-500")) {
-      increment("pp300_500");
-    } else if (pb.includes("500-900")) {
-      increment("pp500_900");
-    } else if (pb.includes("900+")) {
-      increment("pp900plus");
-    }
-    
-    // 8. Move SL to BE after
+    // 6. Move SL to BE after
     const be = t.moveSLToBE.toLowerCase();
     if (be === "yes" || be.includes("yes")) {
       increment("beYes");
@@ -529,6 +511,56 @@ export const calculateTotalsMatrix = (cleanedTrades) => {
       increment("beLess100");
     } else {
       increment("beNa");
+    }
+    
+    // 7. Went To 40+ Then BE
+    const w40 = t.went40ptsPB.toLowerCase();
+    if (w40 === "true" || w40 === "yes" || w40 === "1") {
+      increment("went40True");
+    } else {
+      increment("went40False");
+    }
+    
+    // 8. Went To 10+ Then BE
+    const w10 = t.went10ptsPB.toLowerCase();
+    if (w10 === "true" || w10 === "yes" || w10 === "1") {
+      increment("went10True");
+    } else {
+      increment("went10False");
+    }
+    
+    // 9. Tracking Small Moves
+    const sm = t.smallMoves.toLowerCase();
+    if (sm.includes("200")) {
+      increment("small200pts");
+    } else {
+      increment("smallNa");
+    }
+    
+    // 10. Max Profit Potential
+    const pb = t.profitBucket.toLowerCase();
+    if (pb.includes("loss")) {
+      increment("ppLoss");
+    } else if (pb.includes("<40") || pb.includes("less than 40")) {
+      increment("ppLess40");
+    } else if (pb.includes("not 2:1") && (pb.includes("40-60") || pb.includes("40 - 60"))) {
+      increment("pp40_60_not21");
+    } else if (pb.includes("not 2:1") && (pb.includes("60-79") || pb.includes("60 - 79"))) {
+      increment("pp60_79_not21");
+    } else if (pb.includes("40-60") || pb.includes("40 - 60")) {
+      increment("pp40_60");
+    } else if (pb.includes("60-100") || pb.includes("60 - 100")) {
+      increment("pp60_100");
+    } else if (pb.includes("100-200") || pb.includes("100 - 200")) {
+      increment("pp100_200");
+    } else if (pb.includes("200-300") || pb.includes("200 - 300")) {
+      increment("pp200_300");
+    } else if (pb.includes("300-500") || pb.includes("300 - 500")) {
+      increment("pp300_500");
+    } else if (pb.includes("500-900") || pb.includes("500 - 900")) {
+      increment("pp500_900");
+    } else if (pb.includes("900+")) {
+      increment("pp900plus");
     }
   });
   
@@ -657,20 +689,33 @@ export const exportAnalysisToExcel = (dailyData, totalsData, originalFileName) =
   
   // Row 0: Category headers
   totalsRows.push([
-    "Grouping", "Trades (WR)", "Outcomes", "", "", "", "", "Direction", "",
-    "Stop Loss Dynamics", "", "", "", "Pullback Metrics", "", "", "",
-    "5m HT Status", "", "Breakeven Logic", "", "", "Net Points"
+    "Grouping", "Trades (WR)", 
+    "Outcomes", "", "", "", "", 
+    "Direction", "",
+    "Stop Loss Dynamics", "", "", "", 
+    "Pullback Metric", "", "", "", 
+    "5m HT Status", "", 
+    "Move SL to BE after", "", "", 
+    "Went To 40+ Then BE", "",
+    "Went To 10+ Then BE", "",
+    "Tracking Small Moves",
+    "Max Profit Potential", "", "", "", "", "", "", "", "", "", "",
+    "Net Points"
   ]);
   
   // Row 1: Detail headers
   totalsRows.push([
     "Session / ATR", "Trades (WR)",
-    "Win", "Win (NoHT)", "L (PastHT)", "L (AgstHT)", "N/A",
-    "Cont", "Rev",
-    "<30 pts", "Reg 30", "31+ pts", "50+ pts",
-    "w/in 10", ">50%", "<50%", "<4 pts",
-    "Past", "Agst",
-    "Yes", "No", "BE < 100",
+    "Win", "Win - No HT Cross", "Loss Past Halftrend", "Loss Against HT", "N/A",
+    "Continuation", "Reversal",
+    "Less than 30 pts", "Reg 30", "31+ Point SL", "50+ Point SL",
+    "Within 10 pts", "More than 50%", "Less than 50%", "< 4 points PB",
+    "Past HT", "Against HT",
+    "Yes", "No", "BE < 100pt",
+    "TRUE", "FALSE",
+    "TRUE", "FALSE",
+    "200 Pts Past HT",
+    "N/A (Loss)", "<40 (2:1 Ratio)", "40-60 (Not 2:1)", "60-79 (Not 2:1)", "40-60", "60-100", "100-200", "200-300", "300-500", "500-900", "900+",
     "Net Points"
   ]);
 
@@ -684,26 +729,53 @@ export const exportAnalysisToExcel = (dailyData, totalsData, originalFileName) =
     totalsRows.push([
       groupingName,
       tradesWR,
+      // Outcomes
       row.win,
       row.winNoHt,
       row.lossPastHt,
       row.lossAgainstHt,
-      row.na,
+      row.naOutcome,
+      // Direction
       row.continuation,
       row.reversal,
+      // SL Dynamics
       row.slLess30,
       row.slReg30,
       row.slNeed31,
       row.slNeed50,
+      // Pullback Metric
       row.pbWithin10,
       row.pbMore50,
       row.pbLess50,
       row.pbLess4,
+      // HT Status
       row.htPast,
       row.htAgainst,
+      // Move SL to BE
       row.beYes,
       row.beNo,
       row.beLess100,
+      // Went To 40+ Then BE
+      row.went40True,
+      row.went40False,
+      // Went To 10+ Then BE
+      row.went10True,
+      row.went10False,
+      // Tracking Small Moves
+      row.small200pts,
+      // Max Profit Potential
+      row.ppLoss,
+      row.ppLess40,
+      row.pp40_60_not21,
+      row.pp60_79_not21,
+      row.pp40_60,
+      row.pp60_100,
+      row.pp100_200,
+      row.pp200_300,
+      row.pp300_500,
+      row.pp500_900,
+      row.pp900plus,
+      // Net Points
       parseFloat(row.netPoints.toFixed(1))
     ]);
   });
@@ -717,17 +789,21 @@ export const exportAnalysisToExcel = (dailyData, totalsData, originalFileName) =
     { s: { r: 0, c: 2 }, e: { r: 0, c: 6 } }, // Outcomes
     { s: { r: 0, c: 7 }, e: { r: 0, c: 8 } }, // Direction
     { s: { r: 0, c: 9 }, e: { r: 0, c: 12 } }, // Stop Loss Dynamics
-    { s: { r: 0, c: 13 }, e: { r: 0, c: 16 } }, // Pullback Metrics
-    { s: { r: 0, c: 17 }, e: { r: 0, c: 18 } }, // HT Status
-    { s: { r: 0, c: 19 }, e: { r: 0, c: 21 } }, // BE Logic
-    { s: { r: 0, c: 22 }, e: { r: 1, c: 22 } }  // Net Points
+    { s: { r: 0, c: 13 }, e: { r: 0, c: 16 } }, // Pullback Metric
+    { s: { r: 0, c: 17 }, e: { r: 0, c: 18 } }, // 5m HT Status
+    { s: { r: 0, c: 19 }, e: { r: 0, c: 21 } }, // Move SL to BE after
+    { s: { r: 0, c: 22 }, e: { r: 0, c: 23 } }, // Went To 40+ Then BE
+    { s: { r: 0, c: 24 }, e: { r: 0, c: 25 } }, // Went To 10+ Then BE
+    { s: { r: 0, c: 26 }, e: { r: 1, c: 26 } }, // Tracking Small Moves
+    { s: { r: 0, c: 27 }, e: { r: 0, c: 37 } }, // Max Profit Potential
+    { s: { r: 0, c: 38 }, e: { r: 1, c: 38 } }  // Net Points
   ];
 
   // Set column widths for Totals Matrix
   const totalsColsWidth = Array(totalsRows[0].length).fill(0).map((_, colIdx) => {
     let max = 8;
     totalsRows.forEach((row, rowIdx) => {
-      if (rowIdx < 2 && colIdx > 1 && colIdx !== 22) return; // avoid title headers scaling width
+      if (rowIdx < 2 && colIdx > 1 && colIdx !== 26 && colIdx !== 38) return; // avoid title headers scaling width
       const val = row[colIdx];
       if (val !== undefined && val !== null) {
         max = Math.max(max, String(val).length);

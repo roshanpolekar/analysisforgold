@@ -61,17 +61,22 @@ export default function TotalsMatrixTab({ totalsData }) {
               <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="4">Stop Loss Dynamics</th>
               <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="4">Pullback Metrics</th>
               <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="2">5m HT Status</th>
-              <th className="py-3 px-3 font-bold text-center" colSpan="3">Breakeven Logic</th>
+              <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="3">Move SL to BE after</th>
+              <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="2">Went To 40+</th>
+              <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="2">Went To 10+</th>
+              <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="1">Small Moves</th>
+              <th className="py-3 px-3 font-bold text-center border-r border-gray-300/50" colSpan="11">Max Profit Potential (If Win)</th>
+              <th className="py-3 px-3 font-bold text-center" colSpan="1">Net Points</th>
             </tr>
-            <tr className="bg-gray-50 text-[10px] text-gray-500 border-b border-gray-300 font-semibold">
+            <tr className="bg-gray-50 text-[10px] text-gray-500 border-b border-gray-300 font-semibold uppercase">
               <th className="py-2 px-3 border-r border-gray-300/50">Session / ATR</th>
               <th className="py-2 px-3 border-r border-gray-300 text-center">Trades (WR)</th>
               
               {/* Outcomes */}
               <th className="py-2 px-2 text-center text-green-700 bg-green-50/30">Win</th>
-              <th className="py-2 px-2 text-center text-green-700 bg-green-50/30">Win (NoHT)</th>
-              <th className="py-2 px-2 text-center text-red-700 bg-red-50/30">L (PastHT)</th>
-              <th className="py-2 px-2 text-center text-red-700 bg-red-50/30">L (AgstHT)</th>
+              <th className="py-2 px-2 text-center text-green-700 bg-green-50/30">NoHT W</th>
+              <th className="py-2 px-2 text-center text-red-700 bg-red-50/30">L (Past)</th>
+              <th className="py-2 px-2 text-center text-red-700 bg-red-50/30">L (Agst)</th>
               <th className="py-2 px-2 text-center text-gray-400 border-r border-gray-300/50">N/A</th>
               
               {/* Direction */}
@@ -97,13 +102,39 @@ export default function TotalsMatrixTab({ totalsData }) {
               {/* BE Logic */}
               <th className="py-2 px-2 text-center text-yellow-700 bg-yellow-50/30">Yes</th>
               <th className="py-2 px-2 text-center text-yellow-700 bg-yellow-50/30">No</th>
-              <th className="py-2 px-2 text-center text-yellow-700 bg-yellow-50/30">BE &lt; 100</th>
+              <th className="py-2 px-2 text-center text-yellow-700 bg-yellow-50/30 border-r border-gray-300/50">BE &lt; 100</th>
+
+              {/* Went to 40+ */}
+              <th className="py-2 px-2 text-center text-indigo-700 bg-indigo-50/30">True</th>
+              <th className="py-2 px-2 text-center text-indigo-700 bg-indigo-50/30 border-r border-gray-300/50">False</th>
+
+              {/* Went to 10+ */}
+              <th className="py-2 px-2 text-center text-rose-700 bg-rose-50/30">True</th>
+              <th className="py-2 px-2 text-center text-rose-700 bg-rose-50/30 border-r border-gray-300/50">False</th>
+
+              {/* Small Moves */}
+              <th className="py-2 px-2 text-center text-teal-700 bg-teal-50/30 border-r border-gray-300/50">200 Pts</th>
+
+              {/* Profit potential */}
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">Loss</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">&lt;40</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">40-60(N)</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">60-79(N)</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">40-60</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">60-100</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">100-200</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">200-300</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">300-500</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20">500-900</th>
+              <th className="py-2 px-2 text-center text-emerald-800 bg-emerald-50/20 border-r border-gray-300/50">900+</th>
+
+              {/* Net Points */}
+              <th className="py-2 px-2 text-center text-amber-700 bg-amber-50">Net Pts</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-250 text-gray-700 font-medium">
             {totalsData.map((row, idx) => {
               const isGrandTotal = row.session === "Grand Total";
-              const totalWins = row.win + row.winNoHt;
               const winRateVal = parseFloat(getWinRate(row));
               
               return (
@@ -114,7 +145,7 @@ export default function TotalsMatrixTab({ totalsData }) {
                   }`}
                 >
                   {/* Grouping */}
-                  <td className="py-3 px-3 border-r border-gray-300/50 font-semibold">
+                  <td className="py-3 px-3 border-r border-gray-300/50 font-semibold whitespace-nowrap">
                     {isGrandTotal ? (
                       <span className="text-yellow-800">Grand Total</span>
                     ) : (
@@ -123,7 +154,7 @@ export default function TotalsMatrixTab({ totalsData }) {
                   </td>
                   
                   {/* Stats Summary */}
-                  <td className="py-3 px-3 border-r border-gray-300 text-center">
+                  <td className="py-3 px-3 border-r border-gray-300 text-center whitespace-nowrap">
                     <span className="text-gray-900 font-bold">{row.totalTrades}</span>{" "}
                     <span className={`text-[10px] ml-1 font-bold ${
                       winRateVal >= 60 ? 'text-green-600' : winRateVal >= 45 ? 'text-yellow-600' : 'text-red-600'
@@ -137,7 +168,7 @@ export default function TotalsMatrixTab({ totalsData }) {
                   <td className="py-3 px-2 text-center bg-green-50/10 text-green-700 font-semibold">{row.winNoHt}</td>
                   <td className="py-3 px-2 text-center bg-red-50/10 text-red-700">{row.lossPastHt}</td>
                   <td className="py-3 px-2 text-center bg-red-50/10 text-red-700">{row.lossAgainstHt}</td>
-                  <td className="py-3 px-2 text-center border-r border-gray-300/50 text-gray-400">{row.na}</td>
+                  <td className="py-3 px-2 text-center border-r border-gray-300/50 text-gray-400">{row.naOutcome}</td>
                   
                   {/* Direction */}
                   <td className="py-3 px-2 text-center bg-blue-50/10 text-blue-700">{row.continuation}</td>
@@ -162,7 +193,38 @@ export default function TotalsMatrixTab({ totalsData }) {
                   {/* BE Logic */}
                   <td className="py-3 px-2 text-center bg-yellow-50/10 text-yellow-700">{row.beYes}</td>
                   <td className="py-3 px-2 text-center bg-yellow-50/10 text-yellow-700">{row.beNo}</td>
-                  <td className="py-3 px-2 text-center bg-yellow-50/10 text-yellow-700">{row.beLess100}</td>
+                  <td className="py-3 px-2 text-center bg-yellow-50/10 text-yellow-700 border-r border-gray-300/50">{row.beLess100}</td>
+
+                  {/* Went to 40+ */}
+                  <td className="py-3 px-2 text-center bg-indigo-50/10 text-indigo-700">{row.went40True}</td>
+                  <td className="py-3 px-2 text-center bg-indigo-50/10 text-indigo-700 border-r border-gray-300/50">{row.went40False}</td>
+
+                  {/* Went to 10+ */}
+                  <td className="py-3 px-2 text-center bg-rose-50/10 text-rose-700">{row.went10True}</td>
+                  <td className="py-3 px-2 text-center bg-rose-50/10 text-rose-700 border-r border-gray-300/50">{row.went10False}</td>
+
+                  {/* Small Moves */}
+                  <td className="py-3 px-2 text-center bg-teal-50/10 text-teal-700 border-r border-gray-300/50">{row.small200pts}</td>
+
+                  {/* Profit Potential */}
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.ppLoss}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.ppLess40}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp40_60_not21}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp60_79_not21}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp40_60}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp60_100}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp100_200}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp200_300}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp300_500}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800">{row.pp500_900}</td>
+                  <td className="py-3 px-2 text-center bg-emerald-50/5 text-emerald-800 border-r border-gray-300/50">{row.pp900plus}</td>
+
+                  {/* Net Points */}
+                  <td className={`py-3 px-2 text-center bg-amber-50 font-bold ${
+                    row.netPoints >= 0 ? 'text-green-700' : 'text-red-700'
+                  }`}>
+                    {row.netPoints >= 0 ? `+${row.netPoints.toFixed(1)}` : row.netPoints.toFixed(1)}
+                  </td>
                 </tr>
               );
             })}
